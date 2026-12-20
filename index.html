@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR Encryptor — Password Protected QR</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>body{font-family:system-ui;background:#14101f;color:#eee;max-width:560px;margin:auto;padding:20px}
+.card{background:#221a38;border-radius:16px;padding:18px;margin:14px 0}input,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #554;margin:6px 0;box-sizing:border-box}
+button{background:#7b2d8b;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+#qr{background:#fff;padding:10px;border-radius:12px;display:inline-block;margin-top:10px}.out{white-space:pre-wrap;word-break:break-all;background:#14101f;padding:10px;border-radius:8px}</style></head>
+<body><h1>🔐 QR Encryptor</h1><p>Text + password → encrypted QR. Scan karne se kuch nahi milega, sahi password se hi decrypt hoga. AES-256-GCM, sab browser me, server par kuch nahi jata.</p>
+<div class="card"><h2>Encrypt</h2><textarea id="text" rows="3" placeholder="Secret text..."></textarea>
+<input id="pass1" type="password" placeholder="Password">
+<button onclick="enc()">Make Encrypted QR</button><br><div id="qr"></div><br>
+<button onclick="dl()">Download QR PNG</button></div>
+<div class="card"><h2>Decrypt</h2><input id="file" type="file" accept="image/*">
+<input id="pass2" type="password" placeholder="Password">
+<button onclick="dec()">Decrypt</button><div class="out" id="out"></div></div>
+<script>
+const enc64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const dec64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function key(pass,salt){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function enc(){const salt=crypto.getRandomValues(new Uint8Array(16)),nonce=crypto.getRandomValues(new Uint8Array(12));
+const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},await key(pass1.value,salt),new TextEncoder().encode(text.value));
+const payload='QRE1:'+btoa(JSON.stringify({app:'qr-encryptor',v:1,salt:enc64(salt),nonce:enc64(nonce),data:enc64(ct)}));
+qr.innerHTML='';const c=document.createElement('canvas');qr.appendChild(c);
+QRCode.toCanvas(c,payload,{width:300,errorCorrectionLevel:'M'});}
+function dl(){const a=document.createElement('a');a.download='secret-qr.png';a.href=qr.querySelector('canvas').toDataURL();a.click();}
+async function dec(){const img=new Image();img.src=URL.createObjectURL(file.files[0]);await img.decode();
+const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+const x=c.getContext('2d');x.drawImage(img,0,0);
+const code=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+if(!code){out.textContent='QR nahi mila';return;}
+try{const p=JSON.parse(atob(code.data.slice(5)));
+const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:dec64(p.nonce)},await key(pass2.value,dec64(p.salt)),dec64(p.data));
+out.textContent=new TextDecoder().decode(pt);}catch(e){out.textContent='❌ Wrong password';}}
+</script></body></html>
