@@ -1,5 +1,13 @@
 # 🔐 QR Encryptor / Decryptor
 
+## ▶ Watch the tutorial
+
+
+
+https://github.com/user-attachments/assets/4b26a294-c0e9-41b0-a0bb-9933cdbafad0
+
+
+
 Password-protected QR codes. Anyone can scan the QR, but the text only
 decrypts with the **right password**. Wrong password = error, no partial data.
 
